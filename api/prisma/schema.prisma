@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum ProposalStatus {
+  DRAFT
+  SENT
+  APPROVED
+  REJECTED
+  EXPIRED
+}
+
+model User {
+  id             String   @id @default(uuid())
+  name           String
+  email          String   @unique
+  passwordHash   String   @map("password_hash")
+  companyName    String?  @map("company_name")
+  companyDoc     String?  @map("company_doc")
+  companyPhone   String?  @map("company_phone")
+  companyEmail   String?  @map("company_email")
+  companyAddress String?  @map("company_address")
+  companyLogoUrl String?  @map("company_logo_url")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  clients   Client[]
+  proposals Proposal[]
+
+  @@map("users")
+}
+
+model Client {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  name      String
+  email     String?
+  phone     String?
+  document  String?
+  notes     String?  @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  proposals Proposal[]
+
+  @@index([userId])
+  @@map("clients")
+}
+
+model Proposal {
+  id             String         @id @default(uuid())
+  userId         String         @map("user_id")
+  clientId       String         @map("client_id")
+  code           Int            @default(autoincrement())
+  publicToken    String         @unique @default(nanoid(10)) @map("public_token")
+  title          String
+  notes          String?        @db.Text
+  paymentTerms   String?        @map("payment_terms") @db.Text
+  status         ProposalStatus @default(DRAFT)
+  subtotalCents  Int            @map("subtotal_cents")
+  discountCents  Int            @default(0) @map("discount_cents")
+  totalCents     Int            @map("total_cents")
+  validUntil     DateTime?      @map("valid_until")
+  clientFeedback String?        @map("client_feedback") @db.Text
+  respondedAt    DateTime?      @map("responded_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  client Client         @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  items  ProposalItem[]
+
+  @@index([userId, status])
+  @@index([clientId])
+  @@map("proposals")
+}
+
+model ProposalItem {
+  id             String  @id @default(uuid())
+  proposalId     String  @map("proposal_id")
+  position       Int     @default(0)
+  description    String
+  unit           String  @default("un")
+  quantity       Decimal @db.Decimal(10, 2)
+  unitPriceCents Int     @map("unit_price_cents")
+  totalCents     Int     @map("total_cents")
+
+  proposal Proposal @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+
+  @@index([proposalId])
+  @@map("proposal_items")
+}
