@@ -1,0 +1,97 @@
+# Gerador de orçamentos
+
+API em Express 5, TypeScript, Prisma 7 e PostgreSQL. A primeira versão permite cadastrar usuários, clientes e orçamentos com itens. Ainda não há interface web, envio ao cliente ou geração de PDF.
+
+## Rodar localmente
+
+Requisitos: Node.js 22+, npm e Docker.
+
+```powershell
+cd api
+npm install
+npm run secrets:setup
+cd ..
+docker compose up -d
+cd api
+npm run db:generate
+npm run db:migrate
+npm run dev
+```
+
+`secrets:setup` cria `.env` na raiz e em `api/` com senhas aleatórias. Em uma instalação local existente, ele troca a senha do banco sem apagar os dados e gera uma nova `JWT_SECRET`, invalidando os tokens anteriores. Nesse caso, deixe o PostgreSQL em execução antes de usar o comando. Se o banco estiver parado e ainda não houver `.env` na raiz, execute o comando uma vez para criar esse arquivo, inicie o banco com `docker compose up -d` e execute o comando novamente.
+
+O banco do `docker-compose.yml` publica a porta somente em `127.0.0.1`. A API também escuta apenas em `127.0.0.1:3001` por padrão; configure `HOST` para outro endereço somente quando necessário.
+
+Cadastro e login têm limites de tentativas por IP em memória. Em uma implantação com várias instâncias, use um armazenamento compartilhado para esses limites. Publique a API por HTTPS e configure o proxy reverso confiável antes de usar os IPs encaminhados por ele.
+
+O `package.json` fixa `effect` na versão 3.22.6 porque o Prisma 7.10.1 depende de uma versão afetada pelo alerta GHSA-7589-6fvf-x4pw. Reavalie essa substituição ao atualizar o Prisma.
+
+## Organização da API
+
+O caminho de uma requisição é `routes → controllers → services → repositories → Prisma`:
+
+| Pasta | Responsabilidade |
+| --- | --- |
+| `routes/` | Liga endereços e métodos HTTP aos controllers; aplica o limite de tentativas |
+| `controllers/` | Valida a entrada e define a resposta HTTP |
+| `schemas/` | Define as regras de validação da entrada |
+| `services/` | Aplica as regras de negócio e calcula os valores |
+| `repositories/` | Faz as consultas e gravações no banco |
+| `domain/` | Compartilha os tipos usados pelas regras de negócio |
+| `middleware/` e `security/` | Tratam erros, autenticam requisições e assinam tokens |
+| `infrastructure/` | Configura a conexão do Prisma |
+
+`api/src/app.ts` monta as rotas e os middlewares globais. `api/src/server.ts` conecta ao banco e inicia o servidor. Para criar uma nova regra de orçamento, comece pelo service e deixe a consulta ao banco no repository correspondente.
+
+Os nomes dos arquivos mostram a função de cada um:
+
+| Recurso | Rota | Controller | Service | Repository |
+| --- | --- | --- | --- | --- |
+| Autenticação e conta | `authRoutes.ts`, `accountRoutes.ts` | `authController.ts` | `authService.ts` | `usersRepository.ts` |
+| Clientes | `clientsRoutes.ts` | `clientsController.ts` | `clientsService.ts` | `clientsRepository.ts` |
+| Orçamentos | `proposalsRoutes.ts` | `proposalsController.ts` | `proposalsService.ts`, `pricingService.ts` | `proposalsRepository.ts` |
+
+`app.ts` cria o Express, instala os middlewares globais, registra `/health` e `/auth` como rotas públicas, exige autenticação para as rotas seguintes e instala o tratamento de erros por último. `server.ts` importa esse `app`, abre a conexão com o PostgreSQL e passa a escutar a porta configurada.
+
+`app.integration.ts` importa o mesmo `app`, mas abre uma porta temporária para testar requisições reais. Ele cadastra dois usuários, testa login, clientes, orçamentos e isolamento entre contas, depois remove os registros criados. Rode-o com `npm run test:integration` quando o PostgreSQL estiver ativo. O comando `npm test` executa apenas os testes unitários, que não precisam do banco.
+
+## Rotas
+
+| Método | Rota | Uso |
+| --- | --- | --- |
+| GET | `/health` | Verificar se a API responde |
+| POST | `/auth/register` | Cadastrar usuário |
+| POST | `/auth/login` | Entrar e obter token |
+| GET | `/me` | Consultar usuário autenticado |
+| GET, POST | `/clients` | Listar ou cadastrar clientes |
+| GET, POST | `/proposals` | Listar ou criar orçamentos |
+| GET | `/proposals/:id` | Consultar orçamento com itens |
+
+Exceto `/health` e `/auth/*`, envie `Authorization: Bearer <token>`. As consultas são filtradas pelo usuário autenticado. Para criar orçamento, o cliente informado precisa pertencer a ele.
+
+Exemplo de corpo para `POST /proposals`:
+
+```json
+{
+  "clientId": "UUID_DO_CLIENTE",
+  "title": "Instalação elétrica",
+  "discountCents": 500,
+  "items": [
+    { "description": "Mão de obra", "unit": "hora", "quantity": "2.50", "unitPriceCents": 10000 }
+  ]
+}
+```
+
+Valores monetários são inteiros em centavos. `quantity` aceita até duas casas decimais. A API arredonda o total de cada item ao centavo mais próximo, soma os itens e subtrai o desconto. Não aceita totais enviados pelo cliente.
+
+## Verificação
+
+```powershell
+cd api
+npm run typecheck
+npm test
+npm run build
+npm run test:integration
+```
+
+O teste de integração usa o PostgreSQL configurado em `DATABASE_URL` e remove os registros que cria.
