@@ -1,4 +1,6 @@
 api/node_modules/
+.env
+api/dist/
 api/.env
 api/generated/prisma/
 api/.claude/
