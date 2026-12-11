@@ -61,7 +61,7 @@ Os nomes dos arquivos mostram a função de cada um:
 | Clientes | `clientsRoutes.ts` | `clientsController.ts` | `clientsService.ts` | `clientsRepository.ts` |
 | Orçamentos | `proposalsRoutes.ts` | `proposalsController.ts` | `proposalsService.ts`, `pricingService.ts` | `proposalsRepository.ts` |
 
-`app.ts` cria o Express, instala os middlewares globais, registra `/health` e `/auth` como rotas públicas, exige autenticação para as rotas seguintes e instala o tratamento de erros por último. `server.ts` importa esse `app`, abre a conexão com o PostgreSQL e passa a escutar a porta configurada.
+`app.ts` cria o Express, instala os middlewares globais, registra `/health`, `/docs`, `/openapi.json` e `/auth` como rotas públicas, exige autenticação para as rotas seguintes e instala o tratamento de erros por último. `server.ts` importa esse `app`, abre a conexão com o PostgreSQL e passa a escutar a porta configurada.
 
 `app.integration.ts` importa o mesmo `app`, mas abre uma porta temporária para testar requisições reais. Ele cadastra dois usuários, testa login, clientes, orçamentos e isolamento entre contas, depois remove os registros criados. Rode-o com `npm run test:integration` quando o PostgreSQL estiver ativo. O comando `npm test` executa apenas os testes unitários, que não precisam do banco.
 
@@ -70,6 +70,8 @@ Os nomes dos arquivos mostram a função de cada um:
 | Método | Rota | Uso |
 | --- | --- | --- |
 | GET | `/health` | Verificar se a API responde |
+| GET | `/docs` | Abrir a documentação interativa Swagger UI |
+| GET | `/openapi.json` | Obter a especificação OpenAPI 3.0 |
 | POST | `/auth/register` | Cadastrar usuário |
 | POST | `/auth/login` | Entrar e obter token |
 | GET | `/me` | Consultar usuário autenticado |
@@ -77,7 +79,13 @@ Os nomes dos arquivos mostram a função de cada um:
 | GET, POST | `/proposals` | Listar ou criar orçamentos |
 | GET | `/proposals/:id` | Consultar orçamento com itens |
 
-Exceto `/health` e `/auth/*`, envie `Authorization: Bearer <token>`. As consultas são filtradas pelo usuário autenticado. Para criar orçamento, o cliente informado precisa pertencer a ele.
+Exceto `/health`, `/docs`, `/openapi.json` e `/auth/*`, envie `Authorization: Bearer <token>`. As consultas são filtradas pelo usuário autenticado. Para criar orçamento, o cliente informado precisa pertencer a ele.
+
+## Documentação Swagger
+
+Com a API em execução, abra `http://127.0.0.1:PORT/docs/`, substituindo `PORT` pelo valor de `api/.env` (3001 por padrão). Para testar rotas protegidas, use `POST /auth/register` ou `POST /auth/login`, copie o `token` retornado e cole apenas o token no botão **Authorize**. O Swagger UI adiciona o prefixo `Bearer` automaticamente.
+
+A especificação em `GET /openapi.json` pode ser importada por outras ferramentas. Ela é mantida em `api/src/docs/openapi.ts`; `npm test` valida sua estrutura e suas referências.
 
 Exemplo de corpo para `POST /proposals`:
 
