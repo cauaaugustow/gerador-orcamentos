@@ -1,6 +1,6 @@
 # Gerador de orçamentos
 
-API em Express 5, TypeScript, Prisma 7 e PostgreSQL. A primeira versão permite cadastrar usuários, clientes e orçamentos com itens. Ainda não há interface web, envio ao cliente ou geração de PDF.
+Aplicação para cadastrar clientes e criar orçamentos com itens. A API usa Express 5, TypeScript, Prisma 7 e PostgreSQL. A interface web usa Next.js 16. Ainda não há envio ao cliente ou geração de PDF.
 
 ## Rodar localmente
 
@@ -17,6 +17,16 @@ npm run db:generate
 npm run db:migrate
 npm run dev
 ```
+
+Em outro terminal, inicie a interface:
+
+```powershell
+cd web
+npm install
+npm run dev
+```
+
+Acesse `http://127.0.0.1:3000`. O Next.js encaminha as requisições à API em `http://127.0.0.1:3001` por padrão e guarda a sessão em um cookie HTTP-only. Se o `PORT` em `api/.env` for diferente, crie `web/.env.local` com `API_URL="http://127.0.0.1:PORT"` usando a mesma porta e reinicie o servidor web.
 
 `secrets:setup` cria `.env` na raiz e em `api/` com senhas aleatórias. Em uma instalação local existente, ele troca a senha do banco sem apagar os dados e gera uma nova `JWT_SECRET`, invalidando os tokens anteriores. Nesse caso, deixe o PostgreSQL em execução antes de usar o comando. Se o banco estiver parado e ainda não houver `.env` na raiz, execute o comando uma vez para criar esse arquivo, inicie o banco com `docker compose up -d` e execute o comando novamente.
 
@@ -95,3 +105,11 @@ npm run test:integration
 ```
 
 O teste de integração usa o PostgreSQL configurado em `DATABASE_URL` e remove os registros que cria.
+
+Para verificar a interface:
+
+```powershell
+cd web
+npm run typecheck
+npm run build
+```
