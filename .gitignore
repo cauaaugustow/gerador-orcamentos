@@ -6,3 +6,7 @@ api/generated/prisma/
 api/.claude/
 api/.cursor/
 api/.devin/
+web/node_modules/
+web/.next/
+web/.env.local
+web/tsconfig.tsbuildinfo
