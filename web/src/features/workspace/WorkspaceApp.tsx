@@ -233,6 +233,12 @@ export function WorkspaceApp() {
           <ProposalDetail
             proposal={selectedProposal}
             onBack={() => setSelectedProposal(null)}
+            onProposalUpdated={(updated) => {
+              setSelectedProposal(updated);
+              setProposals((current) =>
+                current.map((item) => (item.id === updated.id ? { ...item, status: updated.status } : item)),
+              );
+            }}
           />
         ) : view === "overview" ? (
           <OverviewView
