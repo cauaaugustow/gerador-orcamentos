@@ -130,6 +130,39 @@ export const openApiDocument: OpenAPIV3.Document = {
         },
       },
     },
+    "/proposals/{id}/pdf": {
+      get: {
+        tags: ["Orçamentos"], summary: "Baixar PDF do orçamento",
+        description: "Gera e retorna o arquivo PDF do orçamento pertencente ao usuário autenticado.",
+        parameters: [{ name: "id", in: "path", required: true, description: "ID do orçamento", schema: { type: "string", format: "uuid" } }],
+        responses: {
+          "200": {
+            description: "Arquivo PDF do orçamento",
+            content: { "application/pdf": { schema: { type: "string", format: "binary" } } },
+          },
+          "401": error("Token ausente ou inválido"),
+          "404": error("Orçamento não encontrado nesta conta"),
+          "500": error("Erro interno"),
+        },
+      },
+    },
+    "/proposals/{id}/send": {
+      post: {
+        tags: ["Orçamentos"], summary: "Enviar orçamento por e-mail ao cliente",
+        description: "Gera o PDF do orçamento, envia por e-mail via SMTP como anexo e atualiza o status de rascunho para enviado.",
+        parameters: [{ name: "id", in: "path", required: true, description: "ID do orçamento", schema: { type: "string", format: "uuid" } }],
+        requestBody: { required: false, ...json(ref("SendProposalInput")) },
+        responses: {
+          "200": response("Orçamento enviado com sucesso", ref("SendProposalResponse")),
+          "400": error("Dados inválidos ou cliente sem e-mail informado"),
+          "401": error("Token ausente ou inválido"),
+          "404": error("Orçamento não encontrado nesta conta"),
+          "502": error("Falha ao enviar o e-mail pelo servidor SMTP"),
+          "503": error("Envio de e-mail SMTP não configurado"),
+          "500": error("Erro interno"),
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -229,6 +262,23 @@ export const openApiDocument: OpenAPIV3.Document = {
       },
       ProposalDetail: {
         allOf: [ref("Proposal"), { type: "object", required: ["client", "items"], properties: { client: ref("Client"), items: { type: "array", items: ref("ProposalItem") } } }],
+      },
+      SendProposalInput: {
+        type: "object",
+        additionalProperties: false,
+        properties: {
+          recipientEmail: { type: "string", format: "email", description: "E-mail de destino opcional; se omitido, usa o e-mail do cliente." },
+          message: { type: "string", maxLength: 2000, description: "Mensagem personalizada opcional no corpo do e-mail." },
+        },
+      },
+      SendProposalResponse: {
+        type: "object",
+        required: ["sentTo", "filename", "proposal"],
+        properties: {
+          sentTo: { type: "string", format: "email" },
+          filename: { type: "string", example: "orcamento-0001.pdf" },
+          proposal: ref("ProposalDetail"),
+        },
       },
     },
   },
