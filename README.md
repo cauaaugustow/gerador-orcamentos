@@ -1,6 +1,6 @@
 # Gerador de orçamentos
 
-Aplicação para cadastrar clientes e criar orçamentos com itens. A API usa Express 5, TypeScript, Prisma 7 e PostgreSQL. A interface web usa Next.js 16. Ainda não há envio ao cliente ou geração de PDF.
+Aplicação para cadastrar clientes, criar orçamentos com itens, gerar PDF e enviar propostas por e-mail ao cliente. A API usa Express 5, TypeScript, Prisma 7, PostgreSQL, PDFKit e Nodemailer. A interface web usa Next.js 16.
 
 ## Rodar localmente
 
@@ -36,6 +36,21 @@ Cadastro e login têm limites de tentativas por IP em memória. Em uma implanta�
 
 O `package.json` fixa `effect` na versão 3.22.6 porque o Prisma 7.10.1 depende de uma versão afetada pelo alerta GHSA-7589-6fvf-x4pw. Reavalie essa substituição ao atualizar o Prisma.
 
+## Geração de PDF e envio por e-mail (SMTP)
+
+O download de PDF (`GET /proposals/:id/pdf`) funciona sem configuração adicional. Para habilitar o envio por e-mail com o PDF em anexo (`POST /proposals/:id/send`), configure as variáveis SMTP em `api/.env` (consulte `api/.env.example`):
+
+```env
+SMTP_HOST="smtp.seuprovedor.com"
+SMTP_PORT=587
+SMTP_SECURE="false"
+SMTP_USER="seu-usuario"
+SMTP_PASS="sua-senha-ou-app-password"
+SMTP_FROM="Orçamentos <no-reply@seudominio.com.br>"
+```
+
+Ao enviar um orçamento com status `DRAFT`, a API atualiza automaticamente o status para `SENT`. Caso `recipientEmail` não seja informado no corpo da requisição, a API utiliza o e-mail cadastrado no cliente.
+
 ## Organização da API
 
 O caminho de uma requisição é `routes → controllers → services → repositories → Prisma`:
@@ -59,7 +74,7 @@ Os nomes dos arquivos mostram a função de cada um:
 | --- | --- | --- | --- | --- |
 | Autenticação e conta | `authRoutes.ts`, `accountRoutes.ts` | `authController.ts` | `authService.ts` | `usersRepository.ts` |
 | Clientes | `clientsRoutes.ts` | `clientsController.ts` | `clientsService.ts` | `clientsRepository.ts` |
-| Orçamentos | `proposalsRoutes.ts` | `proposalsController.ts` | `proposalsService.ts`, `pricingService.ts` | `proposalsRepository.ts` |
+| Orçamentos | `proposalsRoutes.ts` | `proposalsController.ts` | `proposalsService.ts`, `pricingService.ts`, `pdfService.ts`, `emailService.ts` | `proposalsRepository.ts` |
 
 `app.ts` cria o Express, instala os middlewares globais, registra `/health`, `/docs`, `/openapi.json` e `/auth` como rotas públicas, exige autenticação para as rotas seguintes e instala o tratamento de erros por último. `server.ts` importa esse `app`, abre a conexão com o PostgreSQL e passa a escutar a porta configurada.
 
@@ -78,6 +93,8 @@ Os nomes dos arquivos mostram a função de cada um:
 | GET, POST | `/clients` | Listar ou cadastrar clientes |
 | GET, POST | `/proposals` | Listar ou criar orçamentos |
 | GET | `/proposals/:id` | Consultar orçamento com itens |
+| GET | `/proposals/:id/pdf` | Baixar o PDF do orçamento |
+| POST | `/proposals/:id/send` | Enviar o orçamento por e-mail com o PDF em anexo |
 
 Exceto `/health`, `/docs`, `/openapi.json` e `/auth/*`, envie `Authorization: Bearer <token>`. As consultas são filtradas pelo usuário autenticado. Para criar orçamento, o cliente informado precisa pertencer a ele.
 
