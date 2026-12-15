@@ -12,8 +12,15 @@ export async function callApi(path: string, init: RequestInit = {}) {
 }
 
 export async function forwardResponse(response: Response) {
-  return new Response(await response.text(), {
+  const headers: Record<string, string> = {
+    "content-type": response.headers.get("content-type") ?? "application/json",
+  };
+  const contentDisposition = response.headers.get("content-disposition");
+  if (contentDisposition) {
+    headers["content-disposition"] = contentDisposition;
+  }
+  return new Response(await response.arrayBuffer(), {
     status: response.status,
-    headers: { "content-type": response.headers.get("content-type") ?? "application/json" },
+    headers,
   });
 }

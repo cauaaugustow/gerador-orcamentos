@@ -3,16 +3,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { callApi, forwardResponse } from "@/lib/server/api";
 import { rejectCrossOrigin } from "@/lib/server/origin";
 
-const allowed = (path: string[]) =>
+const isUuid = (value: string) => /^[0-9a-f-]{36}$/i.test(value);
+
+const allowedGet = (path: string[]) =>
   (path.length === 1 && ["me", "clients", "proposals"].includes(path[0]!)) ||
-  (path.length === 2 && path[0] === "proposals" && /^[0-9a-f-]{36}$/i.test(path[1]!));
+  (path.length === 2 && path[0] === "proposals" && isUuid(path[1]!)) ||
+  (path.length === 3 && path[0] === "proposals" && isUuid(path[1]!) && path[2] === "pdf");
+
+const allowedPost = (path: string[]) =>
+  (path.length === 1 && ["clients", "proposals"].includes(path[0]!)) ||
+  (path.length === 3 && path[0] === "proposals" && isUuid(path[1]!) && path[2] === "send");
 
 async function handle(request: NextRequest, path: string[], method: "GET" | "POST") {
   if (method === "POST") {
     const rejected = rejectCrossOrigin(request);
     if (rejected) return rejected;
   }
-  if (!allowed(path) || (method === "POST" && !["clients", "proposals"].includes(path.join("/")))) {
+  const isAllowed = method === "GET" ? allowedGet(path) : allowedPost(path);
+  if (!isAllowed) {
     return NextResponse.json({ error: "Rota não encontrada" }, { status: 404 });
   }
   const token = (await cookies()).get("orcamentos_session")?.value;
