@@ -1,8 +1,13 @@
 import type { ErrorRequestHandler } from "express";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
+import { HttpServiceError } from "../services/emailService.js";
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
+  if (error instanceof HttpServiceError) {
+    res.status(error.statusCode).json({ error: error.message });
+    return;
+  }
   if (error instanceof z.ZodError) {
     res.status(400).json({ error: "Dados inválidos", details: z.treeifyError(error) });
     return;
