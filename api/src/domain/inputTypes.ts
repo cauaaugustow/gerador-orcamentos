@@ -23,3 +23,8 @@ export type ProposalInput = {
     unitPriceCents: number;
   }>;
 };
+
+export type SendProposalInput = {
+  recipientEmail?: string | undefined;
+  message?: string | undefined;
+};

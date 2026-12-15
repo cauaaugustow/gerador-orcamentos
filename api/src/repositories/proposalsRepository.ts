@@ -35,6 +35,35 @@ export const proposalsRepository = {
     });
   },
 
+  findOwnedForExport(id: string, userId: string) {
+    return prisma.proposal.findFirst({
+      where: { id, userId },
+      include: {
+        user: {
+          select: {
+            name: true,
+            email: true,
+            companyName: true,
+            companyDoc: true,
+            companyPhone: true,
+            companyEmail: true,
+            companyAddress: true,
+          },
+        },
+        client: true,
+        items: { orderBy: { position: "asc" } },
+      },
+    });
+  },
+
+  markAsSent(id: string) {
+    return prisma.proposal.update({
+      where: { id },
+      data: { status: "SENT" },
+      include: { client: true, items: { orderBy: { position: "asc" } } },
+    });
+  },
+
   create(data: CreateProposalRecord) {
     return prisma.proposal.create({
       data: {

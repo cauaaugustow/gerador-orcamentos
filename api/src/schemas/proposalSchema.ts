@@ -15,3 +15,8 @@ export const proposalSchema = z.strictObject({
     unitPriceCents: z.number().int().min(0).max(100_000_000),
   })).min(1).max(100),
 });
+
+export const sendProposalSchema = z.strictObject({
+  recipientEmail: z.email("Informe um e-mail válido").optional(),
+  message: z.string().trim().max(2000).optional(),
+});
